@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>The Storm Lighthouse — 3D Atmospheric Ascent</title>
+  <meta name="description" content="Ascend a storm-lashed gothic lighthouse in Three.js WebGL2, discover randomized oil paintings and sea chests, follow a prowling black cat, and leap into the stormy ocean." />
+  <link rel="icon" href="data:," />
+  <style>*,:before,:after{box-sizing:border-box;margin:0;padding:0}html,body{color:#ece4d6;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background:#03060c;width:100%;height:100%;font-family:Georgia,Times New Roman,serif;overflow:hidden}#appCanvas,#fxCanvas{width:100%;height:100%;display:block;position:fixed;inset:0}#appCanvas{touch-action:none}#fxCanvas{pointer-events:none;z-index:2}#hud{pointer-events:none;z-index:10;opacity:0;transition:opacity .65s;position:fixed;inset:0}#hud.visible{opacity:1}.hud-top-left{top:max(14px, env(safe-area-inset-top));left:max(16px, env(safe-area-inset-left));font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;position:absolute}.hud-pill{-webkit-backdrop-filter:blur(8px);letter-spacing:.08em;text-transform:uppercase;color:#d8cebc;background:#050912b8;border:1px solid #dab87a47;border-radius:5px;align-items:center;gap:10px;padding:7px 14px;font-size:12px;display:inline-flex;box-shadow:0 6px 20px #00000073}.hud-pill strong{color:#f6d896;font-variant-numeric:tabular-nums;font-weight:600}.hud-div{background:#dab87a40;width:1px;height:12px}#objectiveBanner{left:50%;top:max(14px, env(safe-area-inset-top));-webkit-backdrop-filter:blur(8px);letter-spacing:.14em;text-transform:uppercase;color:#dcd0bc;text-align:center;white-space:nowrap;background:#050912ad;border:1px solid #c8ac7842;border-radius:5px;padding:7px 18px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;font-size:11.5px;transition:border-color .3s,color .3s,box-shadow .3s;position:absolute;transform:translate(-50%)}#objectiveBanner.urgent{color:#c4edff;border-color:#78d7ffa6;box-shadow:0 0 24px #46afeb47}.hud-top-right{top:max(14px, env(safe-area-inset-top));right:max(16px, env(safe-area-inset-right));pointer-events:auto;gap:7px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;display:flex;position:absolute}.icon-btn{color:#e8dcc6;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;-webkit-backdrop-filter:blur(8px);background:#050912bd;border:1px solid #dab87a4d;border-radius:5px;padding:7px 12px;font-size:11.5px;transition:background .2s,border-color .2s,transform .12s}.icon-btn:hover{background:#141e30e6;border-color:#f6d896a6}.icon-btn:active{transform:scale(.96)}#reticle{background:#f5e6c6b3;border-radius:50%;width:6px;height:6px;margin:-3px 0 0 -3px;transition:transform .15s,background .15s;position:absolute;top:50%;left:50%;box-shadow:0 0 8px #f5c8768c}#reticle.active{background:#ffdc88fa;transform:scale(2.2);box-shadow:0 0 16px #ffcd64f2}#promptBox{color:#f6e9cc;letter-spacing:.04em;white-space:nowrap;opacity:0;pointer-events:auto;cursor:pointer;background:#050912d6;border:1px solid #f2cd8480;border-radius:5px;padding:8px 16px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;font-size:13px;transition:opacity .18s;position:absolute;top:calc(50% + 28px);left:50%;transform:translate(-50%);box-shadow:0 10px 28px #0000009e}#promptBox.visible{opacity:1}.key-cap{color:#ffe4ab;background:#f2cd8433;border:1px solid #f2cd848c;border-radius:3px;margin-right:7px;padding:1px 6px;font-size:11px;font-weight:700;display:inline-block}#toast{text-align:center;opacity:0;background:linear-gradient(#0a0f1ceb,#050810f2);border:1px solid #e6c07c75;border-radius:6px;max-width:min(520px,88vw);padding:14px 22px;transition:opacity .35s,transform .35s;position:absolute;bottom:72px;left:50%;transform:translate(-50%,14px);box-shadow:0 16px 44px #000000c7}#toast.visible{opacity:1;transform:translate(-50%)}#toastTitle{letter-spacing:.13em;text-transform:uppercase;color:#f6d58f;margin-bottom:4px;font-size:14.5px}#toastDesc{color:#d0c7b7;font-size:13.5px;font-style:italic;line-height:1.48}#controlsBar{letter-spacing:.04em;color:#dad2c4d1;white-space:nowrap;background:#0509109e;border:1px solid #ffffff1a;border-radius:4px;padding:6px 14px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;font-size:11.5px;position:absolute;bottom:16px;left:50%;transform:translate(-50%)}#touchControls{inset:auto 0 max(20px, env(safe-area-inset-bottom)) 0;z-index:14;padding:0 max(20px, env(safe-area-inset-left)) 0 max(20px, env(safe-area-inset-right));pointer-events:none;justify-content:space-between;align-items:flex-end;display:none;position:fixed}#touchControls.touch-visible{display:flex}#joystickBase{-webkit-backdrop-filter:blur(5px);pointer-events:auto;touch-action:none;background:#060b168f;border:1.5px solid #e2be7e61;border-radius:50%;width:118px;height:118px;position:relative}#joystickKnob{pointer-events:none;background:radial-gradient(circle at 35% 35%,#f4d699,#9d7534);border:1px solid #ffeec6bf;border-radius:50%;width:46px;height:46px;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);box-shadow:0 4px 16px #0000008c}.touch-actions{pointer-events:auto;flex-direction:column;gap:11px;display:flex}.t-act{color:#f4e2be;letter-spacing:.1em;text-transform:uppercase;touch-action:none;-webkit-backdrop-filter:blur(5px);background:#060b16c7;border:1.5px solid #e2be7e70;border-radius:8px;justify-content:center;align-items:center;min-width:86px;height:48px;padding:0 15px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;font-size:12px;font-weight:700;display:flex}.t-act.lit{color:#120d05;background:linear-gradient(#deb566,#b38437);border-color:#ffebbd;box-shadow:0 0 22px #f2c86e9e}@media (width<=780px),(pointer:coarse){#controlsBar{display:none}.hud-pill{gap:7px;padding:5px 10px;font-size:10.5px}.icon-btn{padding:5px 9px;font-size:10.5px}#objectiveBanner{top:calc(max(14px, env(safe-area-inset-top)) + 40px);white-space:normal;max-width:92vw;padding:5px 12px;font-size:10.5px}#toast{padding:11px 16px;bottom:152px}}#titleOverlay,#endOverlay{z-index:25;background:radial-gradient(#040a1440 0%,#02050bd6 100%);justify-content:center;align-items:center;padding:22px;transition:opacity .85s;display:flex;position:fixed;inset:0}#titleOverlay.hidden{opacity:0;pointer-events:none}#endOverlay{opacity:0;pointer-events:none;z-index:30}#endOverlay.visible{opacity:1;pointer-events:auto}.title-card{text-align:center;-webkit-backdrop-filter:blur(10px);background:linear-gradient(#080e1ad6,#040810eb);border:1px solid #e2be7e5c;border-radius:7px;width:100%;max-width:560px;padding:34px 32px 30px;box-shadow:0 30px 90px #000000d1,inset 0 1px #ffecc024}.title-eyebrow{letter-spacing:.28em;text-transform:uppercase;color:#cfa96c;margin-bottom:10px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;font-size:11px}h1.game-title{letter-spacing:.14em;text-transform:uppercase;color:#f6ecd8;text-shadow:0 4px 26px #000000e6;margin-bottom:14px;font-size:clamp(26px,5vw,44px);font-weight:400;line-height:1.12}.title-subtitle{color:#c0b8a8;margin-bottom:24px;font-size:14.5px;font-style:italic;line-height:1.62}.primary-btn{color:#120d05;letter-spacing:.18em;text-transform:uppercase;cursor:pointer;background:linear-gradient(#d3a95d,#a17732);border:1px solid #f4d799;border-radius:5px;justify-content:center;align-items:center;padding:13px 32px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;font-size:13px;font-weight:700;transition:transform .15s,filter .15s;display:inline-flex;box-shadow:0 10px 30px #d3a95d57}.primary-btn:hover{filter:brightness(1.08);transform:translateY(-1px)}.primary-btn:active{transform:translateY(0)}.secondary-btn{color:#d9e4f0;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;background:#101a2ad6;border:1px solid #b4cae457;border-radius:5px;padding:12px 22px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;font-size:12px;font-weight:600;transition:background .2s,border-color .2s}.secondary-btn:hover{background:#1c2a40f0;border-color:#dcecffa6}.controls-grid{text-align:left;color:#b7afa0;border-top:1px solid #dab87a2e;grid-template-columns:repeat(2,1fr);gap:8px 18px;margin-top:22px;padding-top:16px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;font-size:12px;display:grid}.controls-grid b{color:#efd5a2;font-weight:600}#artModal{z-index:28;-webkit-backdrop-filter:blur(10px);opacity:0;pointer-events:none;background:#03060ce0;justify-content:center;align-items:center;padding:20px;transition:opacity .25s;display:flex;position:fixed;inset:0}#artModal.visible{opacity:1;pointer-events:auto}.art-frame-box{background:#0a0e17;border:2px solid #dab26894;border-radius:6px;width:100%;max-width:680px;overflow:hidden;box-shadow:0 30px 96px #000000eb}#artPreviewImg{background:#060910;border-bottom:1px solid #dab2685c;width:100%;height:auto;display:block}.art-caption{justify-content:space-between;align-items:flex-start;gap:14px;padding:16px 20px;display:flex}.art-caption h2{color:#f6d899;letter-spacing:.05em;margin-bottom:5px;font-size:18px;font-weight:400}.art-caption p{color:#c0b7a6;font-size:13.5px;font-style:italic;line-height:1.5}.end-stats{grid-template-columns:repeat(2,1fr);gap:10px;margin:20px 0 24px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;display:grid}.stat-tile{text-align:left;background:#ffffff0a;border:1px solid #bed4ea29;border-radius:5px;padding:11px 14px}.stat-label{letter-spacing:.12em;text-transform:uppercase;color:#8da2b8;font-size:10.5px}.stat-val{color:#f4dba4;font-variant-numeric:tabular-nums;margin-top:2px;font-size:18px;font-weight:600}.btn-row{flex-wrap:wrap;justify-content:center;gap:12px;display:flex}</style>
+  <script type="module" crossorigin src="./assets/index-CIaLxbfD.js"></script>
+</head>
+<body>
+  <canvas id="appCanvas"></canvas>
+  <canvas id="fxCanvas"></canvas>
+
+  <div id="hud">
+    <div class="hud-top-left">
+      <div class="hud-pill">
+        <span>Elev <strong id="hudElev">4.0m</strong> / 28m</span>
+        <span class="hud-div"></span>
+        <span>Boxes <strong id="hudBoxes">0/12</strong></span>
+        <span class="hud-div"></span>
+        <span>Art <strong id="hudArt">0/14</strong></span>
+      </div>
+    </div>
+
+    <div id="objectiveBanner">Ascend the Spiral Staircase</div>
+
+    <div class="hud-top-right">
+      <button id="btnLantern" class="icon-btn" title="Toggle handheld lantern (L)">Lantern: On</button>
+      <button id="btnAudio" class="icon-btn" title="Mute/unmute music & storm (M)">Audio: On</button>
+      <button id="btnReset" class="icon-btn" title="New ascent with freshly generated art">New Run</button>
+    </div>
+
+    <div id="reticle"></div>
+    <div id="promptBox"><span class="key-cap">E</span><span id="promptText">Open Chest</span></div>
+
+    <div id="toast">
+      <div id="toastTitle"></div>
+      <div id="toastDesc"></div>
+    </div>
+
+    <div id="controlsBar">
+      WASD / Arrows: Walk &amp; Turn &nbsp;•&nbsp; Mouse / Drag: Look &nbsp;•&nbsp; E / Click: Open &amp; Inspect &nbsp;•&nbsp; Space: Jump / Leap &nbsp;•&nbsp; L: Lantern
+    </div>
+
+    <div id="touchControls">
+      <div id="joystickBase"><div id="joystickKnob"></div></div>
+      <div class="touch-actions">
+        <button class="t-act" id="tUse">Open</button>
+        <button class="t-act" id="tJump">Jump</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="titleOverlay">
+    <div class="title-card">
+      <div class="title-eyebrow">Three.js PBR Storm Experience</div>
+      <h1 class="game-title">The Storm Lighthouse</h1>
+      <p class="title-subtitle">
+        Midnight gale over Blackreef Point. Follow the black cat up the stone spiral stairs, unlock what the keepers hid, study the paintings hung in the dark, and leap from the summit into the churning sea.
+      </p>
+      <button id="startBtn" class="primary-btn">Enter the Lighthouse</button>
+      <div class="controls-grid">
+        <div><b>W A S D / Stick</b> — Walk</div>
+        <div><b>Mouse / Drag</b> — Look Around</div>
+        <div><b>E / Tap Open</b> — Chests &amp; Art</div>
+        <div><b>Space / Leap</b> — Jump to Ocean</div>
+        <div><b>Shift</b> — Brisk Stride</div>
+        <div><b>L / M</b> — Lantern / Audio</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="artModal">
+    <div class="art-frame-box">
+      <img id="artPreviewImg" alt="Lighthouse gallery oil painting" />
+      <div class="art-caption">
+        <div>
+          <h2 id="artModalTitle"></h2>
+          <p id="artModalDesc"></p>
+        </div>
+        <button id="closeArtBtn" class="icon-btn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="endOverlay">
+    <div class="title-card">
+      <div class="title-eyebrow">The Ascent Is Complete</div>
+      <h1 class="game-title">Into the Deep</h1>
+      <p class="title-subtitle">
+        Freezing black water closes overhead before buoying you back to the swell. Far above the storm surge, the golden beam sweeps steadily through the night.
+      </p>
+      <div class="end-stats">
+        <div class="stat-tile"><div class="stat-label">Boxes Opened</div><div class="stat-val" id="statBoxes">0 / 12</div></div>
+        <div class="stat-tile"><div class="stat-label">Artworks Viewed</div><div class="stat-val" id="statArt">0 / 14</div></div>
+        <div class="stat-tile"><div class="stat-label">Black Cat Encounters</div><div class="stat-val" id="statCat">0</div></div>
+        <div class="stat-tile"><div class="stat-label">Ascent Time</div><div class="stat-val" id="statTime">0:00</div></div>
+      </div>
+      <div class="btn-row">
+        <button id="replayBtn" class="primary-btn">Ascend Again (New Art)</button>
+        <button id="watchStormBtn" class="secondary-btn">Float in the Ocean</button>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>
