@@ -3,12 +3,13 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { buildPBRTextures } from './textures.js';
+import { loadStormAssets } from './textures.js';
+import { loadMuseumPaintings } from './paintings.js';
 import { buildStormWorld, TOWER, stairHeightAt, oceanWaveHeight } from './world.js';
 import { StormAudio } from './audio.js';
 
 // ============================================================================
-// 1. RENDERER, SCENE, ENVIRONMENT MAP & BLOOM POST-PROCESSING
+// 1. RENDERER, SCENE, FALLBACK ENV MAP & SELECTIVE BLOOM POST-PROCESSING
 // ============================================================================
 const appCanvas = document.getElementById('appCanvas');
 const fxCanvas  = document.getElementById('fxCanvas');
@@ -19,96 +20,109 @@ const renderer = new THREE.WebGLRenderer({
   antialias: true,
   powerPreference: 'high-performance',
 });
+const glCtx = renderer.getContext();
+const dbgExt = glCtx ? glCtx.getExtension('WEBGL_debug_renderer_info') : null;
+const glRendererStr = dbgExt ? String(glCtx.getParameter(dbgExt.UNMASKED_RENDERER_WEBGL) || '') : '';
+const isSoftwareGL = /SwiftShader|llvmpipe|Software|Mesa Offscreen/i.test(glRendererStr);
 const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || ('ontouchstart' in window);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.75 : 2));
+renderer.setPixelRatio(isSoftwareGL ? 1 : Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
-renderer.shadowMap.enabled = true;
+renderer.toneMappingExposure = 1.08;
+renderer.shadowMap.enabled = !isSoftwareGL;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x060c18, 0.0115);
+scene.fog = new THREE.FogExp2(0x050a14, 0.011);
 
-const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 420);
+const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 440);
 scene.add(camera);
 
-// Procedural Stormy Night IBL Environment Map for realistic wet stone & metallic brass reflections!
-function createStormEnvMap() {
+function createFallbackEnvMap() {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x0c172a);
-  const topLight = new THREE.Mesh(
+  envScene.background = new THREE.Color(0x0a1426);
+  const moonSphere = new THREE.Mesh(
     new THREE.SphereGeometry(4, 12, 8),
-    new THREE.MeshBasicMaterial({ color: 0x6c8ec4 })
+    new THREE.MeshBasicMaterial({ color: 0x769cd4 })
   );
-  topLight.position.set(-14, 18, -10);
-  const warmGlow = new THREE.Mesh(
+  moonSphere.position.set(-14, 18, -10);
+  const warmSphere = new THREE.Mesh(
     new THREE.SphereGeometry(3, 12, 8),
     new THREE.MeshBasicMaterial({ color: 0xdca052 })
   );
-  warmGlow.position.set(10, 4, 10);
-  envScene.add(topLight, warmGlow);
+  warmSphere.position.set(10, 4, 10);
+  envScene.add(moonSphere, warmSphere);
   const rt = pmrem.fromScene(envScene, 0.04);
   pmrem.dispose();
   return rt.texture;
 }
-scene.environment = createStormEnvMap();
-scene.environmentIntensity = 0.72;
+scene.environment = createFallbackEnvMap();
+scene.environmentIntensity = 0.82;
 
-// Post-processing Composer with subtle cinematic UnrealBloomPass
+// Post-processing Composer with strictly selective UnrealBloomPass (zero haze or glare washout)
 const composer = new EffectComposer(renderer);
-const renderPass = new RenderPass(scene, camera);
-composer.addPass(renderPass);
+composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.34, // crisp subtle cinematic bloom
-  0.42, // radius
-  0.94  // threshold — only true flames, optic beam, lightning & glowing relics bloom
+  0.24,
+  0.36,
+  1.14  // high threshold: only bright lantern flames, Fresnel bullseye, cat eyes & relics bloom
 );
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
 // ============================================================================
-// 2. DYNAMIC STORM & POOLED LANTERN LIGHTING
+// 2. MOODY GOTHIC CHIAROSCURO LIGHTING & POOLED DYNAMIC SCONCE LIGHTS
 // ============================================================================
-const hemiLight = new THREE.HemisphereLight(0x3a5482, 0x161418, 0.72);
+const hemiLight = new THREE.HemisphereLight(0x3a5a8c, 0x0e0d12, 0.50);
 scene.add(hemiLight);
 
-const moonLight = new THREE.DirectionalLight(0x7ca2d8, 1.35);
-moonLight.position.set(-45, 58, -36);
+// Primary cool moonlight sculpting the exterior stone tower & wet basalt cliffs
+const moonLight = new THREE.DirectionalLight(0x8db8f0, 1.85);
+moonLight.position.set(-42, 54, 34);
+moonLight.castShadow = false;
 scene.add(moonLight);
 
-// Handheld Player Storm Lantern Light (with real-time soft shadows, offset slightly away from brass frame!)
-const playerLight = new THREE.PointLight(0xffb658, 11.5, 14.5, 1.45);
-playerLight.castShadow = true;
-playerLight.shadow.mapSize.set(isMobile ? 512 : 1024, isMobile ? 512 : 1024);
-playerLight.shadow.bias = -0.0015;
-camera.add(playerLight);
-playerLight.position.set(0.08, 0.08, -0.18);
+// Subtle opposite moon-sky bounce fill so coastal cliff silhouettes & tower masonry read clearly
+const moonRim = new THREE.DirectionalLight(0x5274a8, 0.72);
+moonRim.position.set(44, 24, -36);
+scene.add(moonRim);
 
-// 5 Pooled Dynamic Point Lights smoothly assigned to the 5 nearest sconces / open chests!
+// Handheld Player Storm Lantern: 1-pass forward SpotLight shadow + warm omnidirectional fill
+const playerLight = new THREE.PointLight(0xffad4e, 6.4, 11.5, 1.5);
+camera.add(playerLight);
+playerLight.position.set(-0.08, 0.14, -0.24);
+
+const playerSpot = new THREE.SpotLight(0xffb95c, 15.5, 18.0, Math.PI * 0.44, 0.72, 1.45);
+playerSpot.castShadow = !isSoftwareGL;
+playerSpot.shadow.mapSize.set(512, 512);
+playerSpot.shadow.bias = -0.0012;
+playerSpot.position.set(-0.06, 0.12, -0.22);
+playerSpot.target.position.set(0, -0.15, -5.0);
+camera.add(playerSpot);
+camera.add(playerSpot.target);
+
+// 4 Pooled Dynamic Point Lights smoothly assigned to nearest sconces, candles & open chests
 const lightPool = [];
-for (let i = 0; i < 5; i++) {
-  const pl = new THREE.PointLight(0xffa244, 0, 12.0, 1.55);
+for (let i = 0; i < 4; i++) {
+  const pl = new THREE.PointLight(0xffa040, 0, 12.0, 1.55);
   scene.add(pl);
   lightPool.push(pl);
 }
 
 // ============================================================================
-// 3. BUILD WORLD & AUDIO
+// 3. GAME STATE, PLAYER PHYSICS & UI
 // ============================================================================
 const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-const pbr = buildPBRTextures(maxAniso);
 const audio = new StormAudio();
 
+let pbr = null;
+let loadedArts = null;
+let world = null;
 let worldSeed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
-let world = buildStormWorld(scene, pbr, worldSeed, maxAniso);
-camera.add(world.handLantern);
+let assetsReady = false;
 
-// ============================================================================
-// 4. GAME STATE, PLAYER PHYSICS & UI
-// ============================================================================
 const STATE = {
   mode: 'TITLE', // 'TITLE' | 'PLAYING' | 'FALLING' | 'SPLASH' | 'IN_OCEAN'
   time: 0,
@@ -116,7 +130,7 @@ const STATE = {
   fresnelAngle: 0.45,
   lightning: 0,
   lightningDir: new THREE.Vector3(-0.6, 0.45, -0.6),
-  nextLightning: 3.2,
+  nextLightning: 3.4,
   lanternOn: true,
   artModalOpen: false,
   splashTimer: 0,
@@ -129,7 +143,7 @@ const STATE = {
 const PLAYER = {
   x: 0.0, y: TOWER.groundY, z: -2.85,
   vx: 0, vy: 0, vz: 0,
-  yaw: -Math.PI * 0.25, pitch: 0.08,
+  yaw: -Math.PI * 0.25, pitch: 0.04,
   eyeHeight: 1.66,
   unwrappedTheta: -0.5 * Math.PI,
   zone: 'GROUND', // 'GROUND' | 'STAIRS' | 'TOP_IN' | 'TOP_OUT'
@@ -142,6 +156,9 @@ const PLAYER = {
 // DOM References
 const elHud       = document.getElementById('hud');
 const elTitle     = document.getElementById('titleOverlay');
+const elStartBtn  = document.getElementById('startBtn');
+const elLoadWrap  = document.getElementById('loadBarWrap');
+const elLoadFill  = document.getElementById('loadBarFill');
 const elEnd       = document.getElementById('endOverlay');
 const elPrompt    = document.getElementById('promptBox');
 const elPromptTxt = document.getElementById('promptText');
@@ -164,6 +181,7 @@ function showToast(title, desc, duration = 4.8) {
 }
 
 function updateHudCounters() {
+  if (!world) return;
   document.getElementById('hudBoxes').textContent = `${STATE.boxesOpened}/${world.boxes.length}`;
   document.getElementById('hudArt').textContent = `${STATE.artViewed}/${world.paintings.length}`;
 }
@@ -171,7 +189,7 @@ function updateHudCounters() {
 function resetPlayer() {
   PLAYER.x = 0.0; PLAYER.y = TOWER.groundY; PLAYER.z = -2.85;
   PLAYER.vx = 0; PLAYER.vy = 0; PLAYER.vz = 0;
-  PLAYER.yaw = -Math.PI * 0.25; PLAYER.pitch = 0.08;
+  PLAYER.yaw = -Math.PI * 0.25; PLAYER.pitch = 0.04;
   PLAYER.unwrappedTheta = -0.5 * Math.PI;
   PLAYER.zone = 'GROUND';
   PLAYER.grounded = true;
@@ -187,6 +205,7 @@ function resetPlayer() {
 }
 
 function startGame() {
+  if (!assetsReady || !world) return;
   audio.init();
   resetPlayer();
   STATE.mode = 'PLAYING';
@@ -194,29 +213,32 @@ function startGame() {
   elEnd.classList.remove('visible');
   elHud.classList.add('visible');
   world.handLantern.visible = STATE.lanternOn;
-  showToast('Blackreef Lighthouse', 'The gale hammers the granite walls. Climb the spiral staircase to the Lantern Room.', 5.0);
+  showToast('Blackreef Lighthouse', 'The storm hammers the granite tower. Follow the black cat up the spiral staircase to the Lantern Room.', 5.2);
   if (!isMobile) {
     try { appCanvas.requestPointerLock(); } catch (_) {}
   }
 }
 
 function restartNewRun() {
-  scene.remove(world.worldGroup);
-  camera.remove(world.handLantern);
+  if (!assetsReady || !pbr || !loadedArts) return;
+  if (world) {
+    scene.remove(world.worldGroup);
+    camera.remove(world.handLantern);
+  }
   worldSeed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
-  world = buildStormWorld(scene, pbr, worldSeed, maxAniso);
+  world = buildStormWorld(scene, pbr, loadedArts, worldSeed);
   camera.add(world.handLantern);
   startGame();
 }
 
-document.getElementById('startBtn').addEventListener('click', startGame);
+elStartBtn.addEventListener('click', startGame);
 document.getElementById('replayBtn').addEventListener('click', restartNewRun);
 document.getElementById('btnReset').addEventListener('click', restartNewRun);
 document.getElementById('watchStormBtn').addEventListener('click', () => elEnd.classList.remove('visible'));
 document.getElementById('btnLantern').addEventListener('click', () => {
   STATE.lanternOn = !STATE.lanternOn;
   document.getElementById('btnLantern').textContent = `Lantern: ${STATE.lanternOn ? 'On' : 'Off'}`;
-  world.handLantern.visible = STATE.lanternOn && STATE.mode === 'PLAYING';
+  if (world) world.handLantern.visible = STATE.lanternOn && STATE.mode === 'PLAYING';
 });
 document.getElementById('btnAudio').addEventListener('click', () => {
   audio.init();
@@ -231,7 +253,7 @@ function closeArtModal() {
 }
 
 // ============================================================================
-// 5. DESKTOP + MULTI-TOUCH MOBILE CONTROLS
+// 4. DESKTOP + MULTI-TOUCH MOBILE CONTROLS
 // ============================================================================
 const KEYS = {};
 const JOY = { id: null, x: 0, y: 0 };
@@ -359,7 +381,7 @@ function tryJump() {
 function triggerOceanLeap() {
   if (STATE.mode === 'FALLING' || STATE.mode === 'SPLASH' || STATE.mode === 'IN_OCEAN') return;
   STATE.mode = 'FALLING';
-  world.handLantern.visible = false;
+  if (world) world.handLantern.visible = false;
   const r = Math.hypot(PLAYER.x, PLAYER.z) || 1;
   const outX = PLAYER.x / r, outZ = PLAYER.z / r;
   const lookX = -Math.sin(PLAYER.yaw), lookZ = -Math.cos(PLAYER.yaw);
@@ -367,8 +389,8 @@ function triggerOceanLeap() {
   let dirZ = outZ * 0.78 + lookZ * 0.22;
   const dl = Math.hypot(dirX, dirZ) || 1;
   dirX /= dl; dirZ /= dl;
-  PLAYER.vx = dirX * 6.5;
-  PLAYER.vz = dirZ * 6.5;
+  PLAYER.vx = dirX * 6.8;
+  PLAYER.vz = dirZ * 6.8;
   PLAYER.vy = 3.2;
   PLAYER.grounded = false;
   showToast('THE LEAP', 'The storm gale screams past as the dark ocean rushes up to meet you...', 2.6);
@@ -377,7 +399,7 @@ function triggerOceanLeap() {
 }
 
 function tryInteract() {
-  if (STATE.mode !== 'PLAYING' || !PLAYER.target) return;
+  if (STATE.mode !== 'PLAYING' || !PLAYER.target || !world) return;
   const t = PLAYER.target;
   if (t.kind === 'box') {
     const b = t.obj;
@@ -396,8 +418,10 @@ function tryInteract() {
       STATE.artViewed++;
       updateHudCounters();
     }
-    document.getElementById('artPreviewImg').src = art.dataUrl;
+    document.getElementById('artPreviewImg').src = art.file;
     document.getElementById('artModalTitle').textContent = art.title;
+    const artistEl = document.getElementById('artModalArtist');
+    if (artistEl) artistEl.textContent = art.artist;
     document.getElementById('artModalDesc').textContent = art.note;
     STATE.artModalOpen = true;
     elArtModal.classList.add('visible');
@@ -405,17 +429,17 @@ function tryInteract() {
   } else if (t.kind === 'cat') {
     world.cat.pettedCount++;
     audio.cat(true);
-    showToast('The Black Cat Purrs', 'Its coat is bone-dry despite the tempest. Golden-emerald eyes urge you upward.', 4.4);
+    showToast('The Black Cat Purrs', 'Its velvet coat is bone-dry despite the tempest. Luminous amber eyes urge you upward.', 4.4);
   }
 }
 
 // ============================================================================
-// 6. 2D SCREEN-SPACE STORM LENS FX (RAINDROPS, BUBBLES, VIGNETTE)
+// 5. 2D SCREEN-SPACE STORM LENS FX (RAINDROPS, BUBBLES, VIGNETTE)
 // ============================================================================
 const droplets = [];
 const bubbles = [];
 function spawnSplashBubbles() {
-  for (let i = 0; i < 48; i++) {
+  for (let i = 0; i < 52; i++) {
     bubbles.push({
       x: Math.random() * fxCanvas.width,
       y: fxCanvas.height * (0.45 + Math.random() * 0.6),
@@ -435,12 +459,12 @@ function renderScreenFx(dt, isUnderwater) {
 
   const vig = fxCtx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.34, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
   vig.addColorStop(0, 'rgba(0,0,0,0)');
-  vig.addColorStop(1, isUnderwater ? 'rgba(2, 22, 32, 0.72)' : 'rgba(2, 4, 10, 0.52)');
+  vig.addColorStop(1, isUnderwater ? 'rgba(2, 22, 32, 0.74)' : 'rgba(2, 4, 10, 0.54)');
   fxCtx.fillStyle = vig;
   fxCtx.fillRect(0, 0, w, h);
 
   const outside = (PLAYER.zone === 'TOP_OUT' || STATE.mode === 'FALLING' || STATE.mode === 'IN_OCEAN');
-  if (outside && !isUnderwater && droplets.length < 34 && Math.random() < 0.45) {
+  if (outside && !isUnderwater && droplets.length < 36 && Math.random() < 0.45) {
     droplets.push({ x: Math.random() * w, y: Math.random() * h * 0.75, r: 2.2 + Math.random() * 4.2, vy: 28 + Math.random() * 75, a: 0.55 });
   }
   for (let i = droplets.length - 1; i >= 0; i--) {
@@ -452,7 +476,7 @@ function renderScreenFx(dt, isUnderwater) {
     fxCtx.strokeStyle = `rgba(225, 244, 255, ${d.a * 0.46})`; fxCtx.lineWidth = 1; fxCtx.stroke();
   }
   if (isUnderwater) {
-    fxCtx.fillStyle = 'rgba(6, 52, 68, 0.42)';
+    fxCtx.fillStyle = 'rgba(6, 52, 68, 0.44)';
     fxCtx.fillRect(0, 0, w, h);
   }
   for (let i = bubbles.length - 1; i >= 0; i--) {
@@ -465,7 +489,7 @@ function renderScreenFx(dt, isUnderwater) {
 }
 
 // ============================================================================
-// 7. SIMULATION & ANIMATION LOOP
+// 6. SIMULATION & ANIMATION LOOP
 // ============================================================================
 function updateInteractionTarget() {
   const eyeX = PLAYER.x, eyeY = PLAYER.y + PLAYER.eyeHeight, eyeZ = PLAYER.z;
@@ -482,7 +506,7 @@ function updateInteractionTarget() {
       const dot = (dx * lx + dy * ly + dz * lz) / (dist || 1);
       if (dot > 0.87 && dot > bestScore) {
         bestScore = dot;
-        best = { kind: 'box', obj: b, label: `Open ${b.style === 'chest' ? 'Sea Chest' : b.style === 'curiosity' ? 'Curiosity Box' : 'Cargo Crate'}` };
+        best = { kind: 'box', obj: b, label: `Open ${b.style === 'chest' ? 'Sea Chest' : 'Cargo Crate'}` };
       }
     }
   }
@@ -496,11 +520,11 @@ function updateInteractionTarget() {
         best = { kind: 'painting', obj: p, label: `Inspect "${p.title}"` };
       }
     }
-    p.mat.emissiveIntensity = (best && best.obj === p) ? 0.65 : 0.34;
+    p.mat.emissiveIntensity = (best && best.obj === p) ? 0.52 : 0.26;
   }
   const cat = world.cat;
   {
-    const dx = cat.x - eyeX, dy = (cat.y + 0.42) - eyeY, dz = cat.z - eyeZ;
+    const dx = cat.x - eyeX, dy = (cat.y + 0.36) - eyeY, dz = cat.z - eyeZ;
     const dist = Math.hypot(dx, dy, dz);
     if (dist < 3.8) {
       const dot = (dx * lx + dy * ly + dz * lz) / (dist || 1);
@@ -530,6 +554,7 @@ function updateInteractionTarget() {
 }
 
 function updateSimulation(dt) {
+  if (!world) return;
   STATE.time += dt;
   STATE.fresnelAngle += dt * 0.42;
 
@@ -560,8 +585,9 @@ function updateSimulation(dt) {
   }
   world.boltMat.opacity = STATE.lightning > 0.35 ? STATE.lightning : 0;
 
-  // Update Shaders & Fresnel Optic
+  // Update Shaders, Fresnel Optic, Clockwork Gears & Rain-Streaked Glass
   world.fresnelGroup.rotation.y = STATE.fresnelAngle;
+  world.clockGear.rotation.y = -STATE.fresnelAngle * 1.4;
   world.skyUniforms.uTime.value = STATE.time;
   world.skyUniforms.uLightning.value = STATE.lightning;
   world.skyUniforms.uLightningDir.value.copy(STATE.lightningDir);
@@ -569,10 +595,27 @@ function updateSimulation(dt) {
   world.oceanUniforms.uLightning.value = STATE.lightning;
   world.oceanUniforms.uBeamDir.value.set(Math.sin(STATE.fresnelAngle), -0.07, Math.cos(STATE.fresnelAngle)).normalize();
   world.beamUniforms.uTime.value = STATE.time;
+  world.shaftUniforms.uTime.value = STATE.time;
+  world.shaftUniforms.uLightning.value = STATE.lightning;
+  if (pbr && pbr.rainGlassNormal) {
+    pbr.rainGlassNormal.offset.y = (STATE.time * 0.14) % 1;
+  }
 
-  // Dynamic storm moonlight flash
-  moonLight.intensity = 1.35 + STATE.lightning * 4.5;
-  hemiLight.intensity = 0.65 + STATE.lightning * 1.65;
+  // Dynamic storm moonlight & lightning flash
+  moonLight.intensity = 1.55 + STATE.lightning * 4.8;
+  hemiLight.intensity = 0.42 + STATE.lightning * 1.5;
+
+  // Drift atmospheric dust motes inside tower stairwell
+  const mp = world.moteGeo.attributes.position.array;
+  for (let i = 0; i < world.moteSeeds.length; i++) {
+    const ms = world.moteSeeds[i];
+    const a = ms.a + Math.sin(STATE.time * ms.spd + ms.phase) * 0.14;
+    const y = ms.y + Math.cos(STATE.time * ms.spd * 1.3 + ms.phase) * 0.28;
+    mp[i * 3]     = Math.cos(a) * ms.rad;
+    mp[i * 3 + 1] = y;
+    mp[i * 3 + 2] = Math.sin(a) * ms.rad;
+  }
+  world.moteGeo.attributes.position.needsUpdate = true;
 
   // Update strictly exterior falling rain streaks
   const rp = world.rainGeo.attributes.position.array;
@@ -586,7 +629,7 @@ function updateSimulation(dt) {
       const rad = 6.2 + Math.random() * 36.0;
       rs.x = Math.cos(a) * rad; rs.z = Math.sin(a) * rad;
     }
-    const inside = (rs.x * rs.x + rs.z * rs.z < 6.0 * 6.0 && rs.y < TOWER.topY + 5.6);
+    const inside = (rs.x * rs.x + rs.z * rs.z < 6.8 * 6.8 && rs.y < TOWER.topY + 6.0);
     const o = i * 6;
     if (inside) {
       rp[o] = rp[o + 3] = 0; rp[o + 1] = rp[o + 4] = -100; rp[o + 2] = rp[o + 5] = 0;
@@ -598,31 +641,41 @@ function updateSimulation(dt) {
   world.rainGeo.attributes.position.needsUpdate = true;
   world.rainMat.opacity = 0.30 + STATE.lightning * 0.38;
 
-  // Animate opened chests + levitating 3D relics
+  // Animate opened sculpted GLTF treasure chests & crates + levitating relics
   for (const b of world.boxes) {
     if (b.open) {
-      if (b.openAnim < 1) b.openAnim = Math.min(1, b.openAnim + dt * 2.3);
+      if (b.openAnim < 1) b.openAnim = Math.min(1, b.openAnim + dt * 2.2);
       const ease = 1 - Math.pow(1 - b.openAnim, 3);
-      b.lidPivot.rotation.x = -ease * 1.78;
-      b.relicMesh.position.y = b.h * 0.6 + ease * 0.48 + Math.sin(STATE.time * 3.1 + b.id) * 0.055;
-      b.relicMesh.rotation.y = STATE.time * 1.55 + b.id;
+      if (b.lidPivot) b.lidPivot.rotation.x = -ease * (b.style === 'chest' ? 1.72 : 1.62);
+      if (b.lockNode && b.style === 'chest') b.lockNode.rotation.x = -ease * 0.45;
+      b.relicMesh.position.y = b.h * 0.55 + ease * 0.50 + Math.sin(STATE.time * 3.1 + b.id) * 0.05;
+      b.relicMesh.rotation.y = STATE.time * 1.45 + b.id;
       const sc = 0.25 + 0.75 * ease;
       b.relicMesh.scale.setScalar(sc);
-      b.glowSprite.material.opacity = 0.55 * ease * (0.9 + 0.1 * Math.sin(STATE.time * 5 + b.id));
+      b.glowSprite.material.opacity = 0.22 * ease * (0.9 + 0.1 * Math.sin(STATE.time * 5 + b.id));
     }
   }
 
-  // Flicker wall sconce halos
+  // Flicker sculpted wall lanterns (subtle draft sway!) & Keeper's desk candles
   for (const s of world.sconces) {
-    const fl = 0.9 + Math.sin(STATE.time * 10.5 + s.phase) * 0.12 + Math.sin(STATE.time * 19.0 + s.phase) * 0.05;
-    s.halo.scale.setScalar(1.22 * fl);
-    s.flame.scale.set(0.85, 1.55 * fl, 0.85);
+    if (!s.flame) continue;
+    const fl = 0.90 + Math.sin(STATE.time * 10.5 + s.phase) * 0.12 + Math.sin(STATE.time * 19.0 + s.phase) * 0.05;
+    s.halo.scale.setScalar(1.12 * fl);
+    s.flame.scale.set(0.75, 1.65 * fl, 0.75);
+    if (s.lanternGroup) {
+      s.lanternGroup.rotation.z = Math.sin(STATE.time * 1.7 + s.phase) * 0.045;
+    }
+  }
+  for (const cf of world.candleFlames) {
+    const fl = 0.90 + Math.sin(STATE.time * 12.0 + cf.phase) * 0.12;
+    cf.flame.scale.set(0.75, 1.8 * fl, 0.75);
+    cf.halo.scale.setScalar(0.42 * fl);
   }
 
-  // Animate Articulated Black Cat AI
+  // Animate Dual-Pose Sculpted Black Cat AI
   const cat = world.cat;
   const distToCat = Math.hypot(PLAYER.x - cat.x, PLAYER.y - cat.y, PLAYER.z - cat.z);
-  if (STATE.mode === 'PLAYING' && !cat.moving && distToCat < 4.9 && cat.wpIndex < cat.waypoints.length - 1) {
+  if (STATE.mode === 'PLAYING' && !cat.moving && !cat.qaFreeze && distToCat < 4.5 && cat.wpIndex < cat.waypoints.length - 1) {
     cat.wpIndex++;
     cat.moving = true;
     cat.encounters++;
@@ -637,7 +690,7 @@ function updateSimulation(dt) {
   if (cat.moving) {
     const targetTheta = cat.waypoints[cat.wpIndex];
     cat.theta += dt * 1.15;
-    cat.walkPhase += dt * 12.0;
+    cat.walkPhase += dt * 12.5;
     if (cat.theta >= targetTheta) { cat.theta = targetTheta; cat.moving = false; }
     cat.syncPos();
     cat.yaw = -cat.theta;
@@ -645,18 +698,26 @@ function updateSimulation(dt) {
     cat.yaw = Math.atan2(PLAYER.x - cat.x, PLAYER.z - cat.z);
     cat.walkPhase *= 0.85;
   }
-  const stride = Math.sin(cat.walkPhase);
-  const catBounce = cat.moving ? Math.abs(stride) * 0.045 : Math.sin(STATE.time * 2.2) * 0.008;
-  cat.rig.root.position.y = cat.y + 0.30 + catBounce;
+  // Toggle cleanly between sculpted seated cat (idle/watching) and smooth spline-lofted prowling cat (walking)
+  cat.rig.sitGroup.visible = !cat.moving;
+  cat.rig.walkGroup.visible = cat.moving;
   cat.rig.root.rotation.y = cat.yaw;
-  cat.rig.head.rotation.x = cat.moving ? -0.05 : -0.15 + Math.sin(STATE.time * 1.5) * 0.06;
-  cat.rig.legs.forEach(({ pivot, phaseSign }) => {
-    pivot.rotation.x = cat.moving ? stride * 0.58 * phaseSign : 0;
-  });
-  cat.rig.tailSegments.forEach((seg, idx) => {
-    seg.rotation.z = Math.sin(STATE.time * 3.2 - idx * 0.55) * 0.22;
-    if (idx > 0) seg.rotation.x = 0.14;
-  });
+  if (cat.moving) {
+    const stride = Math.sin(cat.walkPhase);
+    cat.rig.root.position.y = cat.y + Math.abs(stride) * 0.045;
+    cat.rig.head.rotation.x = -0.05;
+    cat.rig.legs.forEach(({ pivot, phaseSign }) => {
+      pivot.rotation.x = stride * 0.56 * phaseSign;
+    });
+    cat.rig.tailSegments.forEach((seg, idx) => {
+      seg.rotation.z = Math.sin(STATE.time * 3.4 - idx * 0.52) * 0.22;
+      if (idx > 0) seg.rotation.x = 0.13;
+    });
+  } else {
+    cat.rig.root.position.y = cat.y;
+    const breathe = 1.0 + Math.sin(STATE.time * 2.2) * 0.015;
+    cat.rig.sitGroup.scale.set(1.0, breathe, 1.0);
+  }
 
   // Player Movement & Spiral Physics
   if (STATE.mode === 'PLAYING' && !STATE.artModalOpen) {
@@ -787,7 +848,7 @@ function updateSimulation(dt) {
       PLAYER.y += PLAYER.vy * dt;
       if (STATE.splashTimer > 1.55) STATE.mode = 'IN_OCEAN';
     } else {
-      PLAYER.y += (wH - 0.95 - PLAYER.y) * Math.min(1, dt * 4.5);
+      PLAYER.y += (wH - 0.92 - PLAYER.y) * Math.min(1, dt * 4.5);
       const wantYaw = Math.atan2(PLAYER.x, PLAYER.z);
       const dYaw = Math.atan2(Math.sin(wantYaw - PLAYER.yaw), Math.cos(wantYaw - PLAYER.yaw));
       if (!isDragging && !isPointerLocked && LOOK_TOUCH.id === null) {
@@ -806,23 +867,26 @@ function updateSimulation(dt) {
       }
     }
     document.getElementById('hudElev').textContent = '0.0m (Sea)';
+    elObj.textContent = 'Floating in the Stormy Sea';
+    elObj.classList.remove('urgent');
   }
 
-  // Camera Transform & Handheld Lantern Sway
+  // Camera Transform & Handheld Sculpted Lantern Sway
   if (STATE.mode === 'TITLE') {
-    const a = STATE.time * 0.12 + 0.55;
-    camera.position.set(Math.cos(a) * 29.0, 17.5 + Math.sin(STATE.time * 0.24) * 3.2, Math.sin(a) * 29.0);
+    const a = STATE.time * 0.11 + 0.55;
+    camera.position.set(Math.cos(a) * 31.5, 18.0 + Math.sin(STATE.time * 0.24) * 2.5, Math.sin(a) * 31.5);
     camera.lookAt(0, 16.5, 0);
     world.handLantern.visible = false;
     playerLight.intensity = 0;
+    playerSpot.intensity = 0;
   } else {
-    const bob = (STATE.mode === 'PLAYING' && PLAYER.grounded) ? Math.sin(PLAYER.bobPhase) * 0.055 : 0;
+    const bob = (STATE.mode === 'PLAYING' && PLAYER.grounded) ? Math.sin(PLAYER.bobPhase) * 0.052 : 0;
     camera.position.set(PLAYER.x, PLAYER.y + PLAYER.eyeHeight + bob, PLAYER.z);
     camera.rotation.order = 'YXZ';
     camera.rotation.y = PLAYER.yaw;
     camera.rotation.x = PLAYER.pitch;
     camera.rotation.z = 0;
-    const wantFov = STATE.mode === 'FALLING' ? 84 : 70;
+    const wantFov = STATE.mode === 'FALLING' ? 84 : 68;
     if (Math.abs(camera.fov - wantFov) > 0.1) {
       camera.fov += (wantFov - camera.fov) * Math.min(1, dt * 6);
       camera.updateProjectionMatrix();
@@ -830,29 +894,53 @@ function updateSimulation(dt) {
     const fl = 1.0 + Math.sin(STATE.time * 13.0) * 0.06 + Math.sin(STATE.time * 24.0) * 0.04;
     const showL = STATE.mode === 'PLAYING' && STATE.lanternOn;
     world.handLantern.visible = showL;
-    playerLight.intensity = showL ? 11.5 * fl : 0;
+    playerLight.intensity = showL ? 6.4 * fl : 0;
+    playerSpot.intensity = showL ? 15.5 * fl : 0;
+    playerSpot.castShadow = !isSoftwareGL && showL && PLAYER.zone !== 'TOP_OUT';
     if (showL) {
-      const swayX = Math.sin(PLAYER.bobPhase * 0.5) * 0.022;
-      const swayY = Math.cos(PLAYER.bobPhase) * 0.018;
-      world.handLantern.position.set(0.36 + swayX, -0.30 + swayY, -0.56);
-      world.handLantern.rotation.z = -swayX * 2.4;
-      world.hlHalo.scale.setScalar(0.24 * fl);
+      const swayX = Math.sin(PLAYER.bobPhase * 0.5) * 0.020;
+      const swayY = Math.cos(PLAYER.bobPhase) * 0.016;
+      world.handLantern.position.set(0.34 + swayX, -0.26 + swayY, -0.54);
+      world.handLantern.rotation.z = 0.05 - swayX * 2.2;
+      world.hlHalo.scale.setScalar(0.20 * fl);
     }
   }
   world.skyDome.position.copy(camera.position);
 
-  // Assign 5 pooled dynamic PointLights to nearest flickering sconces + opened chests
-  const cands = [];
-  for (const s of world.sconces) {
-    const d = Math.hypot(s.x - camera.position.x, s.y - camera.position.y, s.z - camera.position.z);
-    const fl = 0.92 + Math.sin(STATE.time * 9.5 + s.phase) * 0.12;
-    cands.push({ d, x: s.x, y: s.y, z: s.z, color: 0xffa642, inten: 14.5 * fl, dist: 12.5 });
+  // Zone + Vertical Floor Culling (keeps mobile & browser FPS silky smooth!)
+  const showInterior = (STATE.mode === 'PLAYING' && PLAYER.zone !== 'TOP_OUT');
+  world.interiorGroup.visible = showInterior;
+  if (showInterior) {
+    const camY = camera.position.y;
+    for (const b of world.boxes) b.grp.visible = Math.abs(b.y - camY) < 9.5;
+    for (const s of world.sconces) if (s.group) s.group.visible = Math.abs(s.y - camY) < 10.5;
+    for (const p of world.paintings) if (p.group) p.group.visible = Math.abs(p.y - camY) < 10.5;
   }
-  for (const b of world.boxes) {
-    if (b.open) {
-      const d = Math.hypot(b.x - camera.position.x, b.y - camera.position.y, b.z - camera.position.z);
-      const colHex = new THREE.Color(...b.glowCol).getHex();
-      cands.push({ d, x: b.x, y: b.y + 0.9, z: b.z, color: colHex, inten: 12.0 * b.openAnim, dist: 7.5 });
+
+  // Hide center interaction reticle when not actively walking/exploring (no stray dot in ocean view!)
+  elReticle.style.display = (STATE.mode === 'PLAYING' && !STATE.artModalOpen) ? 'block' : 'none';
+
+  // Assign 4 pooled dynamic PointLights to nearest flickering sconces, desk candles & open chests
+  const cands = [];
+  if (showInterior) {
+    for (const s of world.sconces) {
+      const d = Math.hypot(s.x - camera.position.x, s.y - camera.position.y, s.z - camera.position.z);
+      if (d > 14.0) continue;
+      const fl = 0.92 + Math.sin(STATE.time * 9.5 + s.phase) * 0.12;
+      cands.push({
+        d, x: s.x, y: s.y, z: s.z,
+        color: s.isDesk ? 0xffb85e : 0xffa442,
+        inten: (s.isDesk ? 4.0 : 12.5) * fl,
+        dist: s.isDesk ? 6.2 : 11.5,
+      });
+    }
+    for (const b of world.boxes) {
+      if (b.open) {
+        const d = Math.hypot(b.x - camera.position.x, b.y - camera.position.y, b.z - camera.position.z);
+        if (d > 14.0) continue;
+        const colHex = new THREE.Color(...b.glowCol).getHex();
+        cands.push({ d, x: b.x, y: b.y + 0.9, z: b.z, color: colHex, inten: 3.0 * b.openAnim, dist: 5.2 });
+      }
     }
   }
   cands.sort((a, b) => a.d - b.d);
@@ -872,14 +960,133 @@ function updateSimulation(dt) {
   const isUnderwater = (STATE.mode === 'SPLASH' || STATE.mode === 'IN_OCEAN') &&
                        (camera.position.y < oceanWaveHeight(camera.position.x, camera.position.z, STATE.time) + 0.05);
   world.oceanUniforms.uUnderwater.value = isUnderwater ? 1.0 : 0.0;
-  scene.fog.color.setHex(isUnderwater ? 0x052834 : (STATE.lightning > 0.25 ? 0x26344c : 0x060c18));
-  scene.fog.density = isUnderwater ? 0.085 : 0.0115;
+  scene.fog.color.setHex(isUnderwater ? 0x052834 : (STATE.lightning > 0.25 ? 0x26344c : 0x050a14));
+  scene.fog.density = isUnderwater ? 0.085 : 0.011;
 
   const elevFrac = Math.max(0, Math.min(1, (PLAYER.y - TOWER.groundY) / (TOWER.topY - TOWER.groundY)));
   const isOutside = (PLAYER.zone === 'TOP_OUT' || STATE.mode === 'FALLING' || STATE.mode === 'SPLASH' || STATE.mode === 'IN_OCEAN');
   audio.tick(elevFrac, isOutside, STATE.mode === 'FALLING', isUnderwater);
   renderScreenFx(dt, isUnderwater);
 }
+
+// ============================================================================
+// 7. ASYNC BOOTSTRAP (PHOTOSCANNED PBR + HDRI + GLTF + 14 MUSEUM MASTERWORKS)
+// ============================================================================
+function applyQaPreset(qa) {
+  if (!qa || !world) return;
+  const lookFromTo = (px, py, pz, tx, ty, tz, zone = 'GROUND', theta = 0) => {
+    const dx = tx - px, dy = ty - (py + PLAYER.eyeHeight), dz = tz - pz;
+    const yaw = Math.atan2(-dx, -dz);
+    const pitch = Math.atan2(dy, Math.hypot(dx, dz));
+    window.__STORM_DEBUG.teleport(px, py, pz, yaw, pitch, zone, theta);
+  };
+  if (qa === 'ground') {
+    lookFromTo(-0.3, TOWER.groundY, -2.0, -3.2, TOWER.groundY + 1.08, -0.8, 'GROUND', 0);
+  } else if (qa === 'cat') {
+    const c = world.cat;
+    c.moving = false;
+    c.qaFreeze = true;
+    const cx = c.x, cy = c.y, cz = c.z;
+    const px = cx - 0.85, pz = cz - 0.98;
+    lookFromTo(px, cy - 0.96, pz, cx, cy + 0.30, cz, 'GROUND', 0);
+  } else if (qa === 'art') {
+    const p = world.paintings[2];
+    const stepY = stairHeightAt(p.theta);
+    const pr = Math.hypot(p.x, p.z) || 1;
+    const px = (p.x / pr) * (pr - 2.35), pz = (p.z / pr) * (pr - 2.35);
+    lookFromTo(px, stepY, pz, p.x, p.y, p.z, 'STAIRS', p.theta);
+  } else if (qa === 'chest') {
+    window.__STORM_DEBUG.openBox(0);
+    const b = world.boxes[0];
+    const br = Math.hypot(b.x, b.z) || 1;
+    const px = (b.x / br) * (br - 1.75), pz = (b.z / br) * (br - 1.75);
+    lookFromTo(px, b.y - 0.42, pz, b.x, b.y + 0.56, b.z, 'GROUND', 0);
+  } else if (qa === 'top') {
+    // Open exterior gallery clear of lantern glass panels, looking cleanly at Fresnel optic & ocean breach
+    lookFromTo(5.65, TOWER.topY, -2.25, 1.4, TOWER.topY + 1.9, 1.8, 'TOP_OUT', TOWER.maxTheta);
+  } else if (qa === 'ocean') {
+    window.__STORM_DEBUG.triggerOceanView();
+  }
+}
+
+const activeQaMode = new URLSearchParams(window.location.search).get('qa');
+let qaRenderedFrames = 0;
+
+async function boot() {
+  try {
+    const [assets, arts] = await Promise.all([
+      loadStormAssets(renderer, maxAniso, (frac) => {
+        if (elLoadFill) elLoadFill.style.width = `${Math.max(8, Math.round(frac * 92))}%`;
+      }),
+      loadMuseumPaintings(maxAniso),
+    ]);
+    pbr = assets;
+    loadedArts = arts;
+
+    if (pbr.envMap) {
+      scene.environment = pbr.envMap;
+      scene.environmentIntensity = 0.86;
+    }
+    world = buildStormWorld(scene, pbr, loadedArts, worldSeed);
+    camera.add(world.handLantern);
+    assetsReady = true;
+
+    if (elLoadFill) elLoadFill.style.width = '100%';
+    if (elLoadWrap) elLoadWrap.style.opacity = '0';
+    elStartBtn.disabled = false;
+    elStartBtn.textContent = 'Enter the Lighthouse';
+    updateHudCounters();
+
+    if (activeQaMode) applyQaPreset(activeQaMode);
+  } catch (err) {
+    console.error('Failed to load storm lighthouse assets:', err);
+    elStartBtn.textContent = 'Asset Load Error — Reload';
+  }
+}
+
+// Lightweight scene inspection hook for automated visual QA
+window.__STORM_DEBUG = {
+  isReady: () => assetsReady,
+  getWorld: () => world,
+  getState: () => ({ mode: STATE.mode, player: { ...PLAYER }, boxes: world ? world.boxes.length : 0, art: world ? world.paintings.length : 0 }),
+  enter: () => startGame(),
+  teleport: (x, y, z, yaw, pitch, zone = 'STAIRS', theta = 0) => {
+    STATE.mode = 'PLAYING';
+    elTitle.classList.add('hidden');
+    elEnd.classList.remove('visible');
+    elHud.classList.add('visible');
+    PLAYER.x = x; PLAYER.y = y; PLAYER.z = z;
+    PLAYER.yaw = yaw; PLAYER.pitch = pitch;
+    PLAYER.zone = zone; PLAYER.unwrappedTheta = theta;
+    PLAYER.vx = PLAYER.vy = PLAYER.vz = 0; PLAYER.grounded = true;
+    STATE.toastTimer = 0; elToast.classList.remove('visible');
+  },
+  openBox: (idx) => {
+    if (!world || !world.boxes[idx]) return;
+    const b = world.boxes[idx];
+    if (!b.open) {
+      b.open = true; b.openAnim = 1; b.relicMesh.visible = true;
+      STATE.boxesOpened++;
+      updateHudCounters();
+    }
+  },
+  setCatPose: (moving) => {
+    if (!world) return;
+    world.cat.moving = !!moving;
+  },
+  triggerOceanView: () => {
+    STATE.mode = 'IN_OCEAN';
+    STATE.splashTimer = 2.0;
+    STATE.endShown = false;
+    elTitle.classList.add('hidden');
+    elEnd.classList.remove('visible');
+    elHud.classList.add('visible');
+    PLAYER.x = 30.5; PLAYER.z = 3.5; PLAYER.y = -0.6;
+    PLAYER.yaw = Math.atan2(PLAYER.x, PLAYER.z);
+    PLAYER.pitch = 0.48;
+    if (world) world.handLantern.visible = false;
+  },
+};
 
 window.addEventListener('resize', () => {
   const w = window.innerWidth, h = window.innerHeight;
@@ -892,10 +1099,19 @@ window.addEventListener('resize', () => {
 
 let lastNow = performance.now();
 function animate(now) {
-  requestAnimationFrame(animate);
   const dt = Math.min(0.05, (now - lastNow) / 1000);
   lastNow = now;
   updateSimulation(dt);
   composer.render();
+  if (activeQaMode && assetsReady) {
+    qaRenderedFrames++;
+    if (qaRenderedFrames >= 6) return; // settle cleanly after 6 full frames for deterministic QA capture
+  }
+  if (isSoftwareGL) {
+    setTimeout(() => requestAnimationFrame(animate), 90);
+  } else {
+    requestAnimationFrame(animate);
+  }
 }
 requestAnimationFrame(animate);
+boot();

@@ -1,0 +1,114 @@
+[
+  {
+    "file": "./art/art_01.jpg",
+    "width": 768,
+    "height": 636,
+    "title": "Shipwreck",
+    "artist": "After Eug\u00e8ne Isabey (19th c.)",
+    "note": "Salt rime clings to the lower gilded frame; the third keeper swore he watched this very hull break across Blackreef."
+  },
+  {
+    "file": "./art/art_02.jpg",
+    "width": 768,
+    "height": 497,
+    "title": "Barks Fleeing Before the Storm",
+    "artist": "Jules Dupr\u00e9 (1870\u201375)",
+    "note": "Painted in brooding chiaroscuro as dark squalls swallow the horizon."
+  },
+  {
+    "file": "./art/art_03.jpg",
+    "width": 768,
+    "height": 579,
+    "title": "In the Sea",
+    "artist": "Arnold B\u00f6cklin (1883)",
+    "note": "Found rolled inside a wax-sealed brass tube at dead low tide\u2014something ancient rises beneath the swell."
+  },
+  {
+    "file": "./art/art_04.jpg",
+    "width": 705,
+    "height": 768,
+    "title": "Old Man with a Gold Chain",
+    "artist": "Rembrandt van Rijn (1631)",
+    "note": "Keepers hung this study near the lower stairs; his shadowed gaze seems to follow your lantern flame."
+  },
+  {
+    "file": "./art/art_05.jpg",
+    "width": 768,
+    "height": 593,
+    "title": "Fishing Boats in Heavy Surf",
+    "artist": "J.M.W. Turner (1837\u201338)",
+    "note": "Turbulent brushwork captures the violent silver spray crashing against coastal shoals."
+  },
+  {
+    "file": "./art/art_06.jpg",
+    "width": 768,
+    "height": 539,
+    "title": "The Gulf of Salerno by Moonlight",
+    "artist": "Joseph Wright of Derby (1783\u201385)",
+    "note": "Pale moonlight cuts across black sea-caves and jagged headlands."
+  },
+  {
+    "file": "./art/art_07.jpg",
+    "width": 768,
+    "height": 507,
+    "title": "Nocturne: Blue and Gold",
+    "artist": "James McNeill Whistler (1872)",
+    "note": "A haunting midnight harbor where distant amber lights bleed into indigo mist."
+  },
+  {
+    "file": "./art/art_08.jpg",
+    "width": 768,
+    "height": 353,
+    "title": "The Eruption of Vesuvius",
+    "artist": "Pierre-Jacques Volaire (1771)",
+    "note": "Molten crimson reflections burn across black nocturnal water\u2014the frame feels faintly warm."
+  },
+  {
+    "file": "./art/art_09.jpg",
+    "width": 520,
+    "height": 768,
+    "title": "The Girl by the Window",
+    "artist": "Edvard Munch (1893)",
+    "note": "A solitary figure peers out into blue-black storm light from a tall tower casement."
+  },
+  {
+    "file": "./art/art_10.jpg",
+    "width": 661,
+    "height": 768,
+    "title": "Interior of St. Mark's",
+    "artist": "David Dalhoff Neal (1869)",
+    "note": "Vaulted arches drown in gilded gloom; fishermen swear bronze bells still toll beneath Blackreef."
+  },
+  {
+    "file": "./art/art_11.jpg",
+    "width": 768,
+    "height": 529,
+    "title": "Tempest at Sea",
+    "artist": "Heinrich Jansen (c. 1650)",
+    "note": "Towering dark Baroque waves heave a frail timber vessel toward the crags."
+  },
+  {
+    "file": "./art/art_12.jpg",
+    "width": 768,
+    "height": 456,
+    "title": "Rocks at the Lighthouse, Biarritz",
+    "artist": "Joaqu\u00edn Sorolla y Bastida (1906)",
+    "note": "Foaming coastal surf hammers the dark rock promontory beneath a solitary sea beacon."
+  },
+  {
+    "file": "./art/art_13.jpg",
+    "width": 640,
+    "height": 768,
+    "title": "Moonrise",
+    "artist": "George Inness (1891)",
+    "note": "A ghostly moon lifts through bruised storm clouds over desolate dark waters."
+  },
+  {
+    "file": "./art/art_14.jpg",
+    "width": 768,
+    "height": 509,
+    "title": "The Storm",
+    "artist": "George Inness (1876)",
+    "note": "Electric storm-light breaks across a blackened sky just before the gale hits."
+  }
+]
