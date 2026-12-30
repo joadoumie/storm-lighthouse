@@ -337,7 +337,10 @@
       <p class="title-subtitle">
         Midnight gale over Blackreef Point. Follow the black cat up the stone spiral stairs, unlock what the keepers hid, study the paintings hung in the dark, and leap from the summit into the churning sea.
       </p>
-      <button id="startBtn" class="primary-btn">Enter the Lighthouse</button>
+      <button id="startBtn" class="primary-btn" disabled>Loading Storm Assets…</button>
+      <div id="loadBarWrap" style="margin:12px auto 0; max-width:280px; height:4px; border-radius:2px; background:rgba(255,255,255,0.08); overflow:hidden;">
+        <div id="loadBarFill" style="width:6%; height:100%; background:linear-gradient(90deg,#a17732,#f4d799); transition:width 0.18s ease;"></div>
+      </div>
       <div class="controls-grid">
         <div><b>W A S D / Stick</b> — Walk</div>
         <div><b>Mouse / Drag</b> — Look Around</div>
@@ -355,6 +358,7 @@
       <div class="art-caption">
         <div>
           <h2 id="artModalTitle"></h2>
+          <div id="artModalArtist" style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; font-size:11.5px; letter-spacing:0.1em; text-transform:uppercase; color:#cfa96c; margin-bottom:6px;"></div>
           <p id="artModalDesc"></p>
         </div>
         <button id="closeArtBtn" class="icon-btn">Close</button>
